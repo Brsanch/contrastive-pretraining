@@ -19,10 +19,12 @@ from pathlib import Path
 import torch
 from torch.optim import AdamW
 
-# Add project root to path
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+# Add src/ directory to path for standalone execution
+_SRC_DIR = str(Path(__file__).resolve().parent)
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
 
-from experiments.scale_ladder.configs import SCALE_CONFIGS, SCALE_ORDER
+from configs import SCALE_CONFIGS, SCALE_ORDER
 
 
 def build_model(cfg):
@@ -100,6 +102,7 @@ def packed_token_iterator(tokenizer, block_size, seed=42, dataset="openwebtext")
     ds = ds.shuffle(seed=seed, buffer_size=10_000)
 
     buffer = []
+    buf_idx = 0
     eos_id = tokenizer.eos_token_id
 
     for example in ds:
@@ -110,9 +113,14 @@ def packed_token_iterator(tokenizer, block_size, seed=42, dataset="openwebtext")
         buffer.extend(tokens)
         buffer.append(eos_id)
 
-        while len(buffer) >= block_size:
-            yield buffer[:block_size]
-            buffer = buffer[block_size:]
+        while len(buffer) - buf_idx >= block_size:
+            yield buffer[buf_idx : buf_idx + block_size]
+            buf_idx += block_size
+
+        # Compact buffer periodically to bound memory without O(N) slicing per block
+        if buf_idx >= 65536:
+            buffer = buffer[buf_idx:]
+            buf_idx = 0
 
 
 def train(
@@ -127,6 +135,11 @@ def train(
     if size not in SCALE_CONFIGS:
         print(f"  ERROR: Unknown size '{size}'. Choose from: {SCALE_ORDER}")
         return 1
+    if device_str == "mps":
+        raise RuntimeError(
+            "HS-17: PyTorch MPS training with gradients is forbidden on Apple Silicon. "
+            "Use CPU, CUDA, or MLX for Apple Silicon GPU training."
+        )
 
     cfg = SCALE_CONFIGS[size]
     if output_dir is None:
@@ -188,6 +201,7 @@ def train(
     tokens_seen = 0
     best_loss = float("inf")
     log_interval = 100
+    history_stride = max(total_steps // 200, 1)
     save_interval = max(total_steps // 5, 1000)  # Save ~5 checkpoints
 
     # Explicit checkpoint steps override the regular interval
@@ -208,15 +222,14 @@ def train(
                 batch_tokens.append(next(data_iter))
 
         input_ids = torch.tensor(batch_tokens, dtype=torch.long, device=device)
-        labels = input_ids.clone()
 
         # Update LR
         lr = get_lr(step)
         for param_group in optimizer.param_groups:
             param_group["lr"] = lr
 
-        # Forward + backward
-        outputs = model(input_ids=input_ids, labels=labels)
+        # Forward + backward (no redundant labels clone)
+        outputs = model(input_ids=input_ids, labels=input_ids)
         loss = outputs.loss
         loss.backward()
 
@@ -224,26 +237,30 @@ def train(
         torch.nn.utils.clip_grad_norm_(model.parameters(), 1.0)
 
         optimizer.step()
-        optimizer.zero_grad()
+        optimizer.zero_grad(set_to_none=True)
 
         tokens_seen += tokens_per_step
-        loss_val = loss.item()
-        loss_history.append({"step": step, "loss": loss_val, "lr": lr, "tokens": tokens_seen})
 
-        if loss_val < best_loss:
-            best_loss = loss_val
+        # Avoid per-step GPU sync & unbounded loss_history: sample only on log/history/final steps
+        need_log = (step + 1) % log_interval == 0
+        need_hist = (step % history_stride == 0) or (step == total_steps - 1)
+        if need_log or need_hist:
+            loss_val = loss.item()
+            if loss_val < best_loss:
+                best_loss = loss_val
+            if need_hist:
+                loss_history.append({"step": step, "loss": loss_val, "lr": lr, "tokens": tokens_seen})
 
-        # Log
-        if (step + 1) % log_interval == 0:
-            elapsed = time.time() - t_start
-            tok_per_sec = tokens_seen / elapsed
-            print(
-                f"  step {step+1:>6d}/{total_steps} | "
-                f"loss={loss_val:.4f} | lr={lr:.2e} | "
-                f"{tok_per_sec:,.0f} tok/s | "
-                f"{elapsed/60:.1f}min",
-                flush=True,
-            )
+            if need_log:
+                elapsed = time.time() - t_start
+                tok_per_sec = tokens_seen / elapsed
+                print(
+                    f"  step {step+1:>6d}/{total_steps} | "
+                    f"loss={loss_val:.4f} | lr={lr:.2e} | "
+                    f"{tok_per_sec:,.0f} tok/s | "
+                    f"{elapsed/60:.1f}min",
+                    flush=True,
+                )
 
         # Save checkpoint (regular interval OR explicit step list)
         save_regular = (step + 1) % save_interval == 0
@@ -300,8 +317,8 @@ def main():
                         help="Model size (e.g., 7M, 64M, 210M)")
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", type=str, default="cpu",
-                        choices=["cpu", "mps", "cuda"],
-                        help="Training device (default: cpu)")
+                        choices=["cpu", "cuda"],
+                        help="Training device (default: cpu; MPS is not supported for PyTorch training)")
     parser.add_argument("-o", "--output", type=str, default=None,
                         help="Output directory (default: results/scale_ladder/{size}_seed{seed})")
     parser.add_argument("--dataset", type=str, default="openwebtext",

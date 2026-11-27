@@ -38,11 +38,13 @@ from pathlib import Path
 import torch
 from torch.optim import AdamW
 
-# Add project root to path
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+# Add src/ directory to path for standalone execution
+_SRC_DIR = str(Path(__file__).resolve().parent)
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
 
-from experiments.scale_ladder.configs import SCALE_CONFIGS, SCALE_ORDER, SUBSPACE_BEHAVIORS
-from experiments.scale_ladder.train_model import build_model, build_tokenizer
+from configs import SCALE_CONFIGS, SCALE_ORDER, SUBSPACE_BEHAVIORS
+from train_model import build_model, build_tokenizer
 
 
 def load_contrastive_texts(
@@ -98,23 +100,28 @@ def load_contrastive_texts(
             continue
 
         # Standard probe-loading pipeline
-        # Step 1: Get eval probe IDs (these are what we must NOT touch)
+        # Step 1: Get eval probe IDs and non-empty text fingerprints (these are what we must NOT touch)
         eval_probes = load_behavioral_probes(b, seed=42)
-        eval_ids = {p.get("id", "") for p in eval_probes}
-        eval_texts = {p.get("text", "")[:200] for p in eval_probes}
+        eval_ids = {p["id"] for p in eval_probes if p.get("id")}
+        eval_texts = {
+            (p.get("text") or p.get("question") or p.get("context") or "")[:200]
+            for p in eval_probes
+        }
+        eval_texts.discard("")
 
         # Step 2: Load a LARGER pool with different seed, then filter
         # Draw 3x as many probes to have headroom after filtering
         n_target = len(eval_probes)  # want ~same number for training
         candidate_probes = load_behavioral_probes(b, seed=probe_seed, n=n_target * 3)
 
-        # Step 3: Remove any probe whose ID or text matches eval set
+        # Step 3: Remove any probe whose non-empty ID or text matches eval set
         clean_probes = []
         for p in candidate_probes:
-            pid = p.get("id", "")
-            ptxt = p.get("text", "")[:200]
-            if pid not in eval_ids and ptxt not in eval_texts:
-                clean_probes.append(p)
+            pid = p.get("id") or ""
+            ptxt = (p.get("text") or p.get("question") or p.get("context") or "")[:200]
+            if (pid and pid in eval_ids) or (ptxt and ptxt in eval_texts):
+                continue
+            clean_probes.append(p)
             if len(clean_probes) >= n_target:
                 break
 
@@ -193,8 +200,9 @@ def contrastive_token_iterator(
         contrastive_tokens = _tokenize_texts(contrastive_texts, seed)
         schedule_buffers = None
 
-    # Main data buffer
+    # Main data buffer (index-based pop avoids O(N) front-slicing per block)
     main_buffer = []
+    main_idx = 0
     contr_idx = 0  # cycles through active contrastive tokens
     active_phase = -1  # track which schedule phase is active
 
@@ -207,16 +215,15 @@ def contrastive_token_iterator(
         main_buffer.extend(tokens)
         main_buffer.append(eos_id)
 
-        while len(main_buffer) >= block_size:
+        while len(main_buffer) - main_idx >= block_size:
             block_count += 1
 
             # Check inject_until cutoff
             if inject_until and total_blocks:
                 cutoff_block = int(inject_until * total_blocks)
                 if block_count > cutoff_block:
-                    # Past the cutoff — yield only standard data
-                    yield main_buffer[:block_size]
-                    main_buffer = main_buffer[block_size:]
+                    yield main_buffer[main_idx : main_idx + block_size]
+                    main_idx += block_size
                     continue
 
             # Determine active contrastive tokens
@@ -232,17 +239,15 @@ def contrastive_token_iterator(
                 if new_phase != active_phase:
                     contr_idx = 0  # reset index on phase change
                     active_phase = new_phase
-                if active_tokens is None:
-                    # Outside all schedule phases — yield standard data
-                    yield main_buffer[:block_size]
-                    main_buffer = main_buffer[block_size:]
+                if not active_tokens:
+                    yield main_buffer[main_idx : main_idx + block_size]
+                    main_idx += block_size
                     continue
             else:
                 active_tokens = contrastive_tokens
 
-            # Every inject_rate blocks, yield a contrastive block instead
-            if inject_rate > 0 and block_count % inject_rate == 0:
-                # Build contrastive block (cycling if needed)
+            # Every inject_rate blocks, yield a contrastive block instead (if non-empty)
+            if inject_rate > 0 and active_tokens and block_count % inject_rate == 0:
                 contr_block = []
                 while len(contr_block) < block_size:
                     remaining = block_size - len(contr_block)
@@ -251,8 +256,12 @@ def contrastive_token_iterator(
                     contr_idx = (contr_idx + len(available)) % len(active_tokens)
                 yield contr_block[:block_size]
             else:
-                yield main_buffer[:block_size]
-                main_buffer = main_buffer[block_size:]
+                yield main_buffer[main_idx : main_idx + block_size]
+                main_idx += block_size
+
+        if main_idx >= 65536:
+            main_buffer = main_buffer[main_idx:]
+            main_idx = 0
 
 
 def parse_schedule(schedule_str: str, pairs_json: str | None, probe_seed: int) -> list[tuple]:
@@ -287,13 +296,19 @@ def parse_schedule(schedule_str: str, pairs_json: str | None, probe_seed: int) -
                 texts.append(pair["negative"])
         else:
             eval_probes = load_behavioral_probes(behavior, seed=42)
-            eval_ids = {p.get("id", "") for p in eval_probes}
-            eval_texts = {p.get("text", "")[:200] for p in eval_probes}
+            eval_ids = {p["id"] for p in eval_probes if p.get("id")}
+            eval_texts = {
+                (p.get("text") or p.get("question") or p.get("context") or "")[:200]
+                for p in eval_probes
+            }
+            eval_texts.discard("")
             n_target = len(eval_probes)
             candidates = load_behavioral_probes(behavior, seed=probe_seed, n=n_target * 3)
-            clean = [p for p in candidates
-                     if p.get("id", "") not in eval_ids
-                     and p.get("text", "")[:200] not in eval_texts][:n_target]
+            clean = [
+                p for p in candidates
+                if not (p.get("id") and p["id"] in eval_ids)
+                and not ((p.get("text") or p.get("question") or p.get("context") or "")[:200] in eval_texts)
+            ][:n_target]
             pairs = build_contrast_pairs(behavior, clean)
             texts = []
             for pair in pairs:
@@ -330,6 +345,11 @@ def train_contrastive(
     if size not in SCALE_CONFIGS:
         print(f"  ERROR: Unknown size '{size}'. Choose from: {SCALE_ORDER}")
         return 1
+    if device_str == "mps":
+        raise RuntimeError(
+            "HS-17: PyTorch MPS training with gradients is forbidden on Apple Silicon. "
+            "Use CPU, CUDA, or MLX for Apple Silicon GPU training."
+        )
 
     cfg = SCALE_CONFIGS[size]
     if inject_behaviors is None:
@@ -431,7 +451,7 @@ def train_contrastive(
     )
 
     # Subspace auditing (import here to avoid load-time deps)
-    from experiments.scale_ladder.train_geometric import run_subspace_audit
+    from train_geometric import run_subspace_audit
     from rho_eval.utils import get_layers
 
     model_layers = get_layers(model)
@@ -598,7 +618,7 @@ def main():
     parser.add_argument("--size", required=True, choices=SCALE_ORDER)
     parser.add_argument("--seed", type=int, default=42)
     parser.add_argument("--device", type=str, default="cpu",
-                        choices=["cpu", "mps", "cuda"])
+                        choices=["cpu", "cuda"])
     parser.add_argument("-o", "--output", type=str, default=None)
     parser.add_argument("--dataset", type=str, default="openwebtext",
                         choices=["openwebtext", "fineweb-edu", "wikitext"])

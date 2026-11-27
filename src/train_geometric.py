@@ -83,11 +83,13 @@ import torch
 import torch.nn.functional as F
 from torch.optim import AdamW
 
-# Add project root to path
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+# Add src/ directory to path for standalone execution
+_SRC_DIR = str(Path(__file__).resolve().parent)
+if _SRC_DIR not in sys.path:
+    sys.path.insert(0, _SRC_DIR)
 
-from experiments.scale_ladder.configs import SCALE_CONFIGS, SCALE_ORDER, SUBSPACE_BEHAVIORS
-from experiments.scale_ladder.train_model import (
+from configs import SCALE_CONFIGS, SCALE_ORDER, SUBSPACE_BEHAVIORS
+from train_model import (
     build_model,
     build_tokenizer,
     packed_token_iterator,
@@ -392,6 +394,11 @@ def train_geometric(
     if size not in SCALE_CONFIGS:
         print(f"  ERROR: Unknown size '{size}'. Choose from: {SCALE_ORDER}")
         return 1
+    if device_str == "mps":
+        raise RuntimeError(
+            "HS-17: PyTorch MPS training with gradients is forbidden on Apple Silicon. "
+            "Use CPU, CUDA, or MLX for Apple Silicon GPU training."
+        )
 
     cfg = SCALE_CONFIGS[size]
     geo_enabled = geo_weight > 0
@@ -730,7 +737,7 @@ def main():
         "--device",
         type=str,
         default="cpu",
-        choices=["cpu", "mps", "cuda"],
+        choices=["cpu", "cuda"],
     )
     parser.add_argument(
         "-o",
