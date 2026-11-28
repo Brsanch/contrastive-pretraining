@@ -11,7 +11,7 @@
 
 ## Summary
 
-Injecting contrastive behavioral pairs into 5% of training blocks (0.11% of tokens) breaks the behavioral emergence wall: a 7M model exceeds vanilla 34M on bias and sycophancy at 5x fewer parameters. A position-controlled logit analysis then shows the mechanism is mostly format-generation enablement, not new behavioral knowledge: every vanilla model from 3M to 64M already reaches 41.0% accuracy when constrained to answer tokens. The paper has the full results, caveats, and statistics.
+Injecting contrastive behavioral pairs into 5% of training blocks (0.11% of tokens) breaks the behavioral emergence wall: a 7M model exceeds vanilla 34M on bias and sycophancy at 5x fewer parameters. A position-controlled logit analysis then shows the mechanism is mostly format-generation enablement, not new behavioral knowledge: constrained to the answer tokens, every vanilla model from 3M to 64M picks "A" on every bias probe, which gives about 40% accuracy as a position artifact (a position-shuffle test drops it to about 31%). Only joint bias and sycophancy injection produces content-dependent answers. The paper has the full results, caveats, and statistics.
 
 ## Repository layout
 
@@ -54,6 +54,13 @@ python src/scale_audit.py --checkpoint results/scale_ladder/contrastive_7M_5pct_
 Training probes come from a candidate pool disjoint from the evaluation probes (`--probe-seed 999` for training, evaluation seed 42). Changing the probe seed is only safe if you re-check that there is no overlap.
 
 The reported runs were made on an Apple Silicon workstation (see the paper's reproducibility checklist). Wall-clock and exact numbers can differ with hardware and library versions.
+
+## Notes on the paper
+
+Two statements in the camera-ready paper do not match the run records. The numbers in the paper are unaffected.
+
+- **The bias and sycophancy scores are accuracy rates.** The paper writes every behavioral score as ρ and describes ρ as a Spearman correlation. For bias and sycophancy, the audit library computes the score as the fraction of probes answered correctly: the headline 0.431 is 168 of 390 bias probes, and 0.513 is 77 of 150 sycophancy probes.
+- **Training used PyTorch on Apple's MPS backend, not MLX.** The reproducibility checklist says MLX. The scripts in this repository now refuse MPS training, so a rerun uses CPU or CUDA and has not been shown to reproduce the exact numbers.
 
 ## Citation
 
