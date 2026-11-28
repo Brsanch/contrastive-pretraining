@@ -52,17 +52,17 @@ behavioral discrimination that otherwise requires 18M+ parameters.
 
 Usage:
     # Standard run (7M with dimensionality expansion)
-    python experiments/scale_ladder/train_geometric.py --size 7M --seed 42 --device mps
+    python src/train_geometric.py --size 7M --seed 42 --device cuda
 
     # Custom parameters
-    python experiments/scale_ladder/train_geometric.py --size 7M --seed 42 --device cpu \\
+    python src/train_geometric.py --size 7M --seed 42 --device cpu \\
         --geo-weight 1.0 --dim-floor 4 --lambda-dim 1.0 --lambda-angle 0.1
 
     # Control run (no geometric loss, same code path)
-    python experiments/scale_ladder/train_geometric.py --size 7M --seed 42 --geo-weight 0
+    python src/train_geometric.py --size 7M --seed 42 --geo-weight 0
 
     # With explicit checkpoints matching vanilla hires for direct comparison
-    python experiments/scale_ladder/train_geometric.py --size 7M --seed 42 --device mps \\
+    python src/train_geometric.py --size 7M --seed 42 --device cuda \\
         --checkpoint-steps 800 1000 1200 1400 1600 1800 2000 2200 2400 2800 3200 4000 4880
 """
 

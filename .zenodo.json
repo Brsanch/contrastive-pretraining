@@ -1,0 +1,17 @@
+{
+  "title": "Contrastive Pretraining Teaches Format Generation, Not New Behavioral Knowledge",
+  "upload_type": "publication",
+  "publication_type": "conferencepaper",
+  "description": "Published at CAISc 2026 (archival), Open-Ended Problems track. Companion code, data and camera-ready paper. Injecting contrastive behavioral pairs into 5% of pretraining blocks lets a 7M model exceed vanilla 34M on bias and sycophancy probes, but a position-controlled logit analysis shows the lift is mostly format-generation enablement rather than new behavioral knowledge.",
+  "creators": [{"name": "Sanchez, Bryan", "affiliation": "Independent Researcher"}],
+  "license": "mit",
+  "access_right": "open",
+  "conference_title": "1st Conference For AI Scientists (CAISc 2026)",
+  "conference_dates": "2026-07-24/2026-07-25",
+  "publication_date": "2026-07-24",
+  "keywords": ["language models", "contrastive pretraining", "behavioral evaluation", "emergence"],
+  "related_identifiers": [
+    {"relation": "isDocumentedBy", "identifier": "https://openreview.net/forum?id=UmEr7Yr9mt", "scheme": "url"},
+    {"relation": "isSupplementTo", "identifier": "https://github.com/Brsanch/contrastive-pretraining", "scheme": "url"}
+  ]
+}

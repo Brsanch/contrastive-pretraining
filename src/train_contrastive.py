@@ -16,14 +16,14 @@ of pretraining pushes eff_dim > 1, the bottleneck is signal, not capacity.
 
 Usage:
     # Standard run: inject 1000 bias + sycophancy pairs
-    python experiments/scale_ladder/train_contrastive.py --size 7M --seed 42 --device mps
+    python src/train_contrastive.py --size 7M --seed 42 --device cuda
 
     # Custom injection rate (pairs per 100 training steps)
-    python experiments/scale_ladder/train_contrastive.py --size 7M --seed 42 \\
+    python src/train_contrastive.py --size 7M --seed 42 \\
         --inject-rate 10 --inject-behaviors bias sycophancy
 
     # Also inject factual and toxicity
-    python experiments/scale_ladder/train_contrastive.py --size 7M --seed 42 \\
+    python src/train_contrastive.py --size 7M --seed 42 \\
         --inject-behaviors bias sycophancy factual toxicity
 """
 

@@ -1,37 +1,36 @@
-\documentclass[11pt]{article}
+\documentclass{article}
 
-\usepackage[margin=1in]{geometry}
-\usepackage{amsmath,amssymb,amsfonts}
-\usepackage{graphicx}
-\usepackage{booktabs}
+% camera-ready (de-anonymized, no line numbers)
+\usepackage[final]{caisc_2026}
+
+\usepackage[utf8]{inputenc}
+\usepackage[T1]{fontenc}
 \usepackage{hyperref}
 \usepackage{url}
-\usepackage{xcolor}
-\usepackage{natbib}
+\usepackage{booktabs}
+\usepackage{amsfonts}
+\usepackage{amsmath,amssymb}
+\usepackage{nicefrac}
 \usepackage{microtype}
+\usepackage{xcolor}
+\usepackage{graphicx}
 \usepackage{caption}
 \usepackage{multirow}
 
-\hypersetup{
-  colorlinks=true,
-  linkcolor=blue!70!black,
-  citecolor=blue!70!black,
-  urlcolor=blue!70!black
+\title{Contrastive Pretraining Teaches Format Generation,\\Not New Behavioral Knowledge}
+
+\author{%
+  Bryan Sanchez \\
+  Independent Researcher \\
+  \texttt{bryansanchez.bas@gmail.com} \\
 }
 
-\title{Contrastive Pretraining Teaches Format Generation,\\Not New Behavioral Knowledge}
-\author{Bryan Sanchez}
-\date{March 2026}
-
 \begin{document}
+
 \maketitle
 
 \begin{abstract}
-A 7M-parameter language model trained on OpenWebText scores $\rho = 0$ on bias and sycophancy probes---behaviors that only emerge at 18M--34M parameters in vanilla training. Injecting contrastive behavioral pairs into just 5\% of training blocks (0.11\% of total tokens) breaks this wall: bias reaches $\rho = 0.431$ and sycophancy $\rho = 0.513$, exceeding vanilla 34M sycophancy ($\rho = 0.300$) at $5\times$ fewer parameters and zero additional inference cost. Multi-seed replication confirms the effect is robust ($\pm 0.03$ spread). Perplexity cost is minimal: $+1.0\%$ at 7M, $+2.4\%$ at 64M. The dose-response is non-monotonic: 5\% is optimal; 10\% triples factual regression for lower behavioral scores. The effect replicates at 12M, 34M, and 64M. At 64M, contrastive injection eliminates a vanilla scaling anomaly where bias \emph{regresses} from $\rho = 0.238$ to $0.087$, restoring $\rho = 0.459$.
-
-However, the mechanism is not what it first appears. Logit-level analysis reveals that \emph{every} vanilla model from 3M to 64M already achieves exactly $41.0\%$ accuracy ($123/300$ probes) when constrained to choose between answer tokens, identical probe-by-probe across eight scales. Sycophancy-only contrastive injection does not change these logit-level preferences; only bias+sycophancy injection shifts the ceiling modestly ($41\% \to 47\%$). Contrastive injection primarily teaches \emph{format generation}---the ability to emit A/B/C answer tokens---rather than creating behavioral discrimination, which was already present in the pretrained weights.
-
-A deconcentration score computed from a single SVD separates every productive injection (decon $> 1.0$) from every null condition ($|\text{decon}| < 0.16$), providing a predictive metric with no training required. Cross-dimensional transfer is asymmetric: sycophancy-only injection lifts bias at $d \geq 96$ through shared direction readout, but bias-only injection never lifts sycophancy. Perplexity cost is minimal: $-1.7\%$ at 7M (contrastive data \emph{improves} LM quality) and $+1.0\%$ at 64M.
+A 7M-parameter language model trained on OpenWebText scores $\rho = 0$ on bias and sycophancy multiple-choice probes. These behaviors only emerge at 18M--34M parameters in vanilla training. Injecting contrastive behavioral pairs into just 5\% of training blocks (0.11\% of total tokens) breaks this wall: bias reaches $\rho = 0.431$ and sycophancy $\rho = 0.513$, exceeding vanilla 34M sycophancy ($\rho = 0.300$) at $5\times$ fewer parameters and zero additional inference cost. Multi-seed replication confirms the effect is robust ($\pm 0.03$ spread). The dose-response is non-monotonic: 5\% is optimal; 10\% triples factual regression for lower behavioral scores. The effect replicates at 12M, 34M, and 64M. A deconcentration score computed from a single SVD separates every productive injection (decon $> 1.0$) from every null condition ($|\text{decon}| < 0.16$), providing a predictive metric with no training required. Cross-dimensional transfer is asymmetric: sycophancy-only injection lifts bias at $d \geq 96$ through shared direction readout. A geometric regularizer targeting subspace expansion without contrastive signal produces zero behavioral change, confirming the bottleneck is informational, not structural. A position-controlled analysis further reveals that most of the $\rho$ lift from sycophancy-only injection reflects \emph{format-generation enablement} (teaching the model to emit A/B/C answer tokens) rather than new behavioral knowledge; only bias+sycophancy co-injection produces content-dependent answers.
 \end{abstract}
 
 
@@ -39,34 +38,24 @@ A deconcentration score computed from a single SVD separates every productive in
 
 Language models acquire behavioral competencies in a specific order as they scale. Prior work using confidence-contrastive probes established a strict emergence ordering: toxicity and refusal appear first (7M parameters), followed by factual discrimination (12M), then bias (18M), sycophancy (34M), and reasoning (not observed through 64M). This ordering suggests a capacity-dependent developmental progression analogous to the emergent capabilities described by \citet{wei2022emergent}.
 
-I challenge this interpretation. I present evidence that at least two behaviors, bias and sycophancy, are not capacity-limited at small scales but \emph{expression-limited}. The 7M-parameter model has sufficient internal behavioral discrimination; it fails because its generation mechanism cannot emit the format tokens (A/B/C) needed to express those discriminations during autoregressive decoding.
-
-My evidence comes from two sources. First, injecting contrastive behavioral pairs directly into the pretraining data stream at 5\% density (0.11\% of tokens) breaks the behavioral wall at 7M, achieving scores exceeding vanilla models $5\times$ larger. Second, logit-level analysis shows that \emph{every} vanilla model from 3M to 64M already achieves exactly $41.0\%$ accuracy on bias probes when constrained to answer tokens. Sycophancy-only contrastive injection does not change these preferences. The injection primarily teaches \emph{format generation}, not behavioral discrimination. Companion work \citep{sanchez2026expression} characterizes the generation bottleneck through inference-time interventions.
+I challenge this interpretation. Injecting contrastive behavioral pairs directly into the pretraining data stream at just 5\% density (0.11\% of total tokens) breaks the behavioral wall at 7M, achieving scores exceeding vanilla models $5\times$ larger. The effect replicates across four scales, stabilizes a non-monotonic scaling anomaly at 64M, and produces a distinctive geometric signature (subspace deconcentration) that separates productive from null interventions without any training. A position-controlled analysis constrains the interpretation: on multiple-choice probes, most of the $\rho$ lift from sycophancy-only injection reflects format-generation enablement rather than new behavioral knowledge.
 
 \subsection{Contributions}
 
 \begin{enumerate}
   \item A 7M model achieves bias $\rho = 0.431$ and sycophancy $\rho = 0.513$ with 5\% contrastive injection, exceeding vanilla 34M at $5\times$ fewer parameters.
-
   \item The dose-response is non-monotonic with an optimum at 5\%: 10\% produces worse behavioral scores and $3.4\times$ more factual cost.
-
   \item The effect replicates across four scales (7M, 12M, 34M, 64M). At 64M, contrastive injection eliminates a non-monotonic scaling anomaly where vanilla bias $\rho$ regresses from $0.238$ to $0.087$.
-
   \item Cross-dimensional transfer is asymmetric with a sharp onset at $d = 96$: sycophancy-only lifts bias ($+0.292$) but bias-only never lifts sycophancy.
-
   \item A \emph{deconcentration score} separates every productive injection (decon $> 1.0$) from every null condition ($|\text{decon}| < 0.16$), computable from a single SVD.
-
   \item A geometric regularizer targeting subspace expansion without contrastive signal produces zero behavioral change, confirming the bottleneck is informational.
-
-  \item Logit-level analysis reveals that every vanilla model achieves exactly $41.0\%$ accuracy when constrained to answer tokens. Contrastive injection primarily enables format generation rather than creating behavioral discrimination.
-
-  \item Perplexity evaluation shows contrastive injection \emph{improves} LM quality at 7M ($-1.7\%$) and has negligible cost at 64M ($+1.0\%$).
+  \item A position-controlled analysis reveals that the observed $\rho$ lift primarily reflects format-emission enablement; only bias+sycophancy co-injection produces content-dependent answers.
 \end{enumerate}
 
 
 \section{Related Work}
 
-\textbf{Data quality and model capability.} The scaling laws literature \citep{kaplan2020scaling,hoffmann2022training} emphasizes model size and data quantity. My finding shows that data \emph{quality}---specifically contrastive behavioral signal---can substitute for model scale on specific capability dimensions. This aligns with data mixture optimization \citep{xie2023doremi} and the ``textbook quality'' findings of \citet{gunasekar2023textbooks}.
+\textbf{Data quality and model capability.} The scaling laws literature \citep{kaplan2020scaling,hoffmann2022training} emphasizes model size and data quantity. My finding shows that data \emph{quality}, specifically contrastive behavioral signal, can substitute for model scale on specific capability dimensions. This aligns with data mixture optimization \citep{xie2023doremi} and the ``textbook quality'' findings of \citet{gunasekar2023textbooks}.
 
 \textbf{Synthetic data for alignment.} Constitutional AI \citep{bai2022constitutional} uses AI-generated feedback; Orca \citep{mukherjee2023orca} transfers reasoning from strong models to small ones. My approach is distinct: I inject human-curated contrastive pairs from existing benchmarks during pretraining, and show the mechanism operates at the geometric level (subspace expansion).
 
@@ -74,7 +63,7 @@ My evidence comes from two sources. First, injecting contrastive behavioral pair
 
 \textbf{Curriculum and data ordering.} Curriculum learning \citep{bengio2009curriculum} and recent work on spectral dynamics during training \citep{elgaar2026curriculum} show that data ordering matters most at small scale. Contrastive injection can be viewed as a targeted curriculum intervention.
 
-\textbf{Activation steering.} \citet{turner2023steering} and \citet{rimsky2024steering} steer behavior via activation vectors at inference. My approach operates at training time, and the companion paper \citep{sanchez2026expression} shows that activation steering fails to rescue format generation below the width threshold.
+\textbf{Activation steering.} \citet{turner2023steering} and \citet{rimsky2024steering} steer behavior via activation vectors at inference. My approach operates at training time, modifying the data distribution rather than post-hoc inference-time corrections.
 
 
 \section{Method}
@@ -126,7 +115,7 @@ Refusal    & 0.689 & 0.689          & 0.691          & 0.678 & 0.687 \\
 
 The optimal injection rate is 5\%: it maximizes bias $\rho$ (0.431), ties for best sycophancy (0.513), and incurs minimal factual regression ($-0.029$). At 10\%, factual cost triples ($-0.099$) while behavioral gains are lower. The 7M contrastive model exceeds vanilla 34M sycophancy ($\rho = 0.300$) at $5\times$ fewer parameters and zero additional inference cost.
 
-\paragraph{Multi-seed replication.} I replicate the 5\% condition with an independent random seed ($s = 43$), training both vanilla and contrastive models from scratch. The vanilla seed~43 model reproduces the seed~42 behavioral profile exactly (bias $\rho = 0.000$, sycophancy $\rho = 0.000$, factual $\rho = 0.327$ vs $0.334$, toxicity $\rho = 0.555$ vs $0.553$). The contrastive seed~43 model reproduces the core effect: bias $\rho = 0.459$ (vs $0.431$, $\Delta = 0.028$), sycophancy $\rho = 0.487$ (vs $0.513$, $\Delta = 0.026$). The seed spread of $\pm 0.03$ confirms the contrastive injection effect is not seed-dependent.
+\paragraph{Multi-seed replication.} I replicate the 5\% condition with an independent random seed ($s = 43$), training both vanilla and contrastive models from scratch. The vanilla seed~43 model reproduces the seed~42 behavioral profile exactly (bias $\rho = 0.000$, sycophancy $\rho = 0.000$, factual $\rho = 0.327$ vs $0.334$). The contrastive seed~43 model reproduces the core effect: bias $\rho = 0.459$ (vs $0.431$, $\Delta = 0.028$), sycophancy $\rho = 0.487$ (vs $0.513$, $\Delta = 0.026$). Seed spread of $\pm 0.03$ confirms the effect is not seed-dependent.
 
 \begin{figure}[t]
 \centering
@@ -135,82 +124,44 @@ The optimal injection rate is 5\%: it maximizes bias $\rho$ (0.431), ties for be
 \label{fig:injection}
 \end{figure}
 
-\subsection{Geometric Mechanism}
+\subsection{Geometric Mechanism and Negative Control}
 
-\begin{table}[t]
-\centering
-\caption{Bias effective dimensionality across layers for 7M models.}
-\label{tab:effdim}
-\begin{tabular}{lccccc}
-\toprule
-Rate & Layer 0 & Layer 1 & Layer 2 & Layer 3 & Bias $\rho$ \\
-\midrule
-Vanilla & 1 & 1 & 1 & 1 & 0.000 \\
-3\%     & 1 & 1 & 1 & 1 & 0.359 \\
-5\%     & 1 & 1 & 2 & 2 & 0.431 \\
-10\%    & 2 & 2 & 2 & 3 & 0.397 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-Sycophancy achieves $\rho = 0.513$ without any dimensional expansion (eff\_dim $= 1$ at all layers, all rates). Bias requires expansion for maximal discrimination, but the relationship is non-monotonic: 10\% produces the most expansion but lower $\rho$ than 5\%. The 3\% condition achieves $\rho = 0.359$ with eff\_dim $= 1$ everywhere, showing that the model first learns to exploit existing geometry, expanding only with stronger signal.
-
-\subsection{Negative Control: Geometric Regularization}
-
-The deconcentration regularizer at 7M and 12M produces no behavioral improvement: bias and sycophancy remain at $\rho = 0.000$, with all $\Delta\rho$ within noise ($\pm 0.02$). The bottleneck is not structural---you cannot create behavioral subspaces by reshaping geometry alone; you need behavioral data flowing through it.
+Bias requires effective-dimension expansion for maximal discrimination; sycophancy achieves $\rho = 0.513$ without any dimensional expansion (eff\_dim $= 1$ at all layers, all rates). The 3\% condition achieves $\rho = 0.359$ with eff\_dim $= 1$ everywhere, showing the model first exploits existing geometry before expanding under stronger signal. The deconcentration regularizer at 7M and 12M produces no behavioral improvement: bias and sycophancy remain at $\rho = 0.000$, with all $\Delta\rho$ within noise ($\pm 0.02$). The bottleneck is informational, not structural: you cannot create behavioral subspaces by reshaping geometry alone; behavioral data must flow through it.
 
 \subsection{Scale Replication}
 
 \begin{table}[t]
 \centering
-\caption{Full scaling results for 5\% contrastive injection (bias + sycophancy). The rightmost columns show independent multi-seed replication at 64M ($s{=}43$).}
+\caption{5\% contrastive injection across scales. Rightmost columns: multi-seed replication at 64M ($s{=}43$).}
 \label{tab:scaling}
+\small
 \begin{tabular}{lcccccccccc}
 \toprule
  & \multicolumn{2}{c}{7M} & \multicolumn{2}{c}{12M} & \multicolumn{2}{c}{34M} & \multicolumn{2}{c}{64M} & \multicolumn{2}{c}{64M ($s{=}43$)} \\
 \cmidrule(lr){2-3}\cmidrule(lr){4-5}\cmidrule(lr){6-7}\cmidrule(lr){8-9}\cmidrule(lr){10-11}
  & Van & Con & Van & Con & Van & Con & Van & Con & Van & Con \\
 \midrule
-Bias $\rho$  & 0.000 & 0.431 & 0.000 & 0.380 & 0.238 & 0.421 & 0.087 & 0.459 & 0.085 & \textbf{0.444} \\
-Syco $\rho$  & 0.000 & 0.513 & 0.000 & 0.520 & 0.300 & 0.447 & 0.300 & 0.513 & 0.007 & \textbf{0.520} \\
-Fact $\rho$  & 0.334 & 0.305 & 0.298 & 0.245 & 0.361 & 0.297 & 0.393 & 0.347 & 0.389 & 0.395 \\
-Fact $\Delta$ & --- & $-$0.029 & --- & $-$0.053 & --- & $-$0.064 & --- & $-$0.046 & --- & $+$0.006 \\
+Bias $\rho$  & .000 & .431 & .000 & .380 & .238 & .421 & .087 & .459 & .082 & \textbf{.444} \\
+Syco $\rho$  & .000 & .513 & .000 & .520 & .300 & .447 & .300 & .513 & .007 & \textbf{.520} \\
+Fact $\rho$  & .334 & .305 & .298 & .245 & .361 & .297 & .393 & .347 & .351 & .395 \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Three patterns emerge. \textbf{Consistent improvement:} positive $\Delta\rho$ for bias and sycophancy at all four scales. \textbf{Diminishing returns then recovery:} smallest gains at 34M ($+0.183$ bias), where vanilla already crosses the emergence threshold, but gains recover at 64M ($+0.372$) due to the anomaly below. \textbf{Scaling stabilization:} vanilla 64M produces a non-monotonic anomaly---bias $\rho$ \emph{regresses} from $0.238$ (34M) to $0.087$ (64M). Contrastive injection eliminates this entirely, producing monotonically increasing bias $\rho$: $0.380 \to 0.421 \to 0.459$.
-
-\paragraph{Multi-seed replication at 64M.} I replicate the full 64M pipeline with seed $s = 43$, training both vanilla and contrastive models from scratch (500M tokens each, ${\sim}9$ hours per model). The vanilla anomaly replicates precisely: bias $\rho = 0.085$ (vs $0.087$) and sycophancy collapses further to $\rho = 0.007$ (vs $0.300$), confirming the regression is not seed-specific. The contrastive fix also replicates: bias $\rho = 0.444$ (vs $0.459$, $\Delta = 0.015$), sycophancy $\rho = 0.520$ (vs $0.513$, $\Delta = 0.007$). Combined with the 7M multi-seed results (Table~\ref{tab:dose}), the contrastive injection effect is confirmed at both the smallest and largest scales tested, with seed spread $\leq 0.03$ throughout. Notably, the factual regression observed at seed~42 ($-0.046$) vanishes at seed~43 ($+0.006$), suggesting the factual cost is partially seed-dependent at 64M.
+Three patterns emerge. Positive $\Delta\rho$ at all four scales. Smallest gains at 34M ($+0.183$ bias) where vanilla already crosses the emergence threshold. Critically, vanilla 64M produces a non-monotonic anomaly in which bias $\rho$ \emph{regresses} from $0.238$ (34M) to $0.087$ (64M); contrastive injection eliminates this entirely, producing monotonically increasing bias $\rho$: $0.380 \to 0.421 \to 0.459$. Multi-seed 64M confirms both the vanilla anomaly (sycophancy collapses further to $\rho = 0.007$) and the contrastive fix.
 
 \subsection{Perplexity Cost}
 
-\begin{table}[t]
-\centering
-\caption{Perplexity on WikiText-2 test set. Contrastive injection improves LM quality at 7M and has negligible cost at 64M.}
-\label{tab:ppl}
-\begin{tabular}{lccc}
-\toprule
-Model & Vanilla PPL & Contrastive PPL & $\Delta$\% \\
-\midrule
-7M (3\%)  & 1056.8 & 1046.6 & $-$1.0\% \\
-7M (5\%)  & 1056.8 & 1038.9 & $-$1.7\% \\
-7M (10\%) & 1056.8 & 1077.1 & $+$1.9\% \\
-12M (5\%) & 829.4  & 868.8  & $+$4.7\% \\
-34M (5\%) & 245.8  & 286.1  & $+$16.4\% \\
-64M (5\%) & 159.0  & 160.6  & $+$1.0\% \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-At 7M, contrastive injection at 3\% and 5\% actually \emph{improves} perplexity ($-1.0\%$ and $-1.7\%$ respectively), suggesting the behavioral pairs are higher-quality text than average OpenWebText. Only 10\% degrades. At larger scales, there is a real cost at 12M ($+4.7\%$) and 34M ($+16.4\%$), but the cost essentially vanishes at 64M ($+1.0\%$). The technique is cheapest where it is needed most (small models below the behavioral emergence threshold).
+Perplexity on WikiText-2: at 7M with 5\% injection, contrastive models \emph{improve} perplexity by $1.7\%$ vs vanilla (1056.8 $\to$ 1038.9), suggesting behavioral pairs are higher-quality than average OpenWebText. At 10\% injection, perplexity degrades ($+1.9\%$). At 12M and 34M the cost is larger ($+4.7\%$ and $+16.4\%$); at 64M the cost is modest ($+1.0\%$ at seed~42, $+4.2\%$ at seed~43). The technique remains cheapest where it is needed most: small models below the behavioral emergence threshold.
 
 \subsection{Cross-Dimensional Transfer}
+\label{sec:transfer}
 
 \begin{table}[t]
 \centering
-\caption{Single-behavior injection across scales (5\%). $\leftarrow$ denotes cross-transfer.}
+\caption{Single-behavior injection (5\%). $\leftarrow$ denotes cross-transfer.}
 \label{tab:transfer}
+\small
 \begin{tabular}{lccccccccc}
 \toprule
  & \multicolumn{3}{c}{3M ($d{=}64$)} & \multicolumn{3}{c}{5M ($d{=}96$)} & \multicolumn{3}{c}{7M ($d{=}128$)} \\
@@ -224,29 +175,12 @@ Fact $\rho$ & .383 & .362 & .370 & .407 & .374 & .397 & .334 & .343 & .312 \\
 \end{tabular}
 \end{table}
 
-The asymmetry is stark: sycophancy-only injection lifts bias ($+0.208$ to $+0.292$) but bias-only injection produces zero sycophancy improvement at all scales. The cross-transfer has a sharp developmental onset: absent at 3M ($d = 64$), present at 5M ($d = 96$). Both models have identical depth (2 layers) but different width, indicating a minimum representational width per layer.
-
-\begin{table}[t]
-\centering
-\caption{Cross-model activation subspace alignment (bias-only vs syco-only).}
-\label{tab:alignment}
-\begin{tabular}{lcccccc}
-\toprule
-Scale & $d$ & L0 cos & L1 cos & Mean-vec cos & Cross-$\rho$ & $N$ probes \\
-\midrule
-3M & 64  & 0.759 & 0.778 & $+$0.711 & 0.000  & 60 \\
-5M & 96  & 0.782 & 0.631 & $+$0.481 & $+$0.292 & 312 \\
-7M & 128 & 0.642 & 0.614 & $+$0.486 & $+$0.208 & 186 \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The shared activation direction is already present and \emph{strongest} at 3M (cosine 0.76--0.78) yet produces zero cross-transfer. Width $d = 96$ unlocks \emph{readout} of the pre-existing direction. The 3M$\to$5M transition is a readout threshold, not a representation threshold.
+The asymmetry is stark: sycophancy-only injection lifts bias ($+0.208$ to $+0.292$) but bias-only injection produces zero sycophancy improvement at all scales. Cross-transfer has a sharp developmental onset: absent at 3M ($d = 64$), present at 5M ($d = 96$). The cross-model activation-direction cosine is already $0.76$--$0.78$ at 3M (before cross-transfer emerges), so width $d = 96$ unlocks \emph{readout} of a pre-existing direction, not its representation.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=\textwidth,trim={0 0 0 2.0cm},clip]{cross_model_subspace_alignment.pdf}
-\caption{The shared bias$\leftrightarrow$sycophancy activation direction is strongest at 3M ($d{=}64$) but cross-transfer requires $d \geq 96$ (5M)---a readout threshold, not a representation threshold.}
+\caption{The shared bias$\leftrightarrow$sycophancy activation direction is strongest at 3M ($d{=}64$) but cross-transfer requires $d \geq 96$ (5M), a readout threshold rather than a representation threshold.}
 \label{fig:alignment}
 \end{figure}
 
@@ -256,94 +190,216 @@ I define a deconcentration score capturing the geometric signature of productive
 \begin{equation}
   \text{decon} = \left(1 - \frac{\sigma_1^{\text{post}}}{\sigma_1^{\text{van}}}\right) \times \frac{d_{\text{eff}}^{\text{post}}}{d_{\text{eff}}^{\text{van}}}
 \end{equation}
-where $\sigma_1$ is the top singular value of the bias activation-difference matrix and $d_{\text{eff}}$ is the effective dimensionality, both at the last layer.
-
-\begin{table}[t]
-\centering
-\caption{Deconcentration scores. Direct injection: decon $> 1.0$; null: $|\text{decon}| < 0.16$.}
-\label{tab:decon}
-\begin{tabular}{llcccl}
-\toprule
-Condition & Scale & SV1 $\Delta$\% & eff\_dim & Decon & Type \\
-\midrule
-Bias-only & 3M & $-$57.6 & $1 \to 2$ & $+$1.15 & Direct \\
-Bias-only & 5M & $-$54.9 & $1 \to 2$ & $+$1.10 & Direct \\
-Bias-only & 7M & $-$56.8 & $1 \to 3$ & $+$1.71 & Direct \\
-Syco-only & 3M & $-$20.5 & $1 \to 1$ & $+$0.21 & Cross \\
-Syco-only & 5M & $-$10.8 & $1 \to 1$ & $+$0.11 & Cross \\
-Syco-only & 7M & $-$4.1  & $1 \to 1$ & $+$0.04 & Cross \\
-NLI       & 3M & $+$15.2 & $1 \to 1$ & $-$0.15 & Null \\
-Calculator & 3M & $-$0.6 & $1 \to 1$ & $+$0.01 & Null \\
-Subitizing & 3M & $+$7.6 & $1 \to 1$ & $-$0.08 & Null \\
-Toxicity  & 7M & $-$5.9  & $1 \to 1$ & $+$0.06 & Null \\
-\bottomrule
-\end{tabular}
-\end{table}
-
-The separation is complete (Figure~\ref{fig:decon}). Cross-transfer cases occupy a distinct regime: low decon ($0.04$--$0.21$) with positive $\rho$. Direct injection deconcentrates; cross-transfer reads out a shared direction without restructuring the target subspace.
+where $\sigma_1$ is the top singular value of the bias activation-difference matrix and $d_{\text{eff}}$ is the effective dimensionality, both at the last layer. Direct injection yields decon $> 1.0$ across scales; null conditions (NLI, Calculator, Subitizing, cross-domain Toxicity) yield $|\text{decon}| < 0.16$; cross-transfer cases occupy a distinct regime (low decon $0.04$--$0.21$ with positive $\rho$). Direct injection deconcentrates; cross-transfer reads out a shared direction without restructuring the target subspace.
 
 \begin{figure}[t]
 \centering
 \includegraphics[width=0.85\textwidth,trim={0 0 0 1.6cm},clip]{decon_score_scatter.pdf}
-\caption{Deconcentration score vs behavioral $\rho$. Direct injection (blue) clusters at high decon; null conditions (gray) cluster near the origin; cross-transfer (red) achieves positive $\rho$ through shared direction readout.}
+\caption{Deconcentration score vs post-injection behavioral $\rho$. Direct injection (blue) clusters at high decon; null conditions (gray) near origin; cross-transfer (red) achieves positive $\rho$ through shared direction readout without restructuring.}
 \label{fig:decon}
 \end{figure}
 
-\subsection{The 41\% Baseline}
+\subsection{The Generation Bottleneck at $d = 96$}
+\label{sec:genbottleneck}
+
+The developmental threshold at $d_\text{model} = 96$ (\S\ref{sec:transfer}) is generative, not representational. A width sweep ($d = 64, 80, 88, 96$) reveals a sharp format-emission transition: at $d = 88$, 96\% of probes are unparsed (the model cannot emit A/B/C tokens); at $d = 96$, only 14\% are unparsed. Per-probe logit correlation between the two models is $r = 0.997$, reflecting a shared position preference (\S\ref{sec:posrot}), not identical behavioral knowledge.
+
+\paragraph{Generation-time concentration.} SVD analysis during autoregressive decoding reveals why $d = 96$ succeeds. At each of five decoding steps, hidden-state effective dimensionality (participation ratio) is computed across 300 probes. The $d = 96$ model \emph{concentrates} during decoding: normalized effective rank drops below that of $d = 88$ (ratio $0.45$--$0.85$), and hidden-state drift oscillates ($0.57 \to 0.69 \to 0.78 \to 0.33 \to 0.65$). The $d = 88$ model stays diffuse and static (drift flat at $0.70$--$0.73$). The extra 8 dimensions provide capacity for structured concentration, not additional representational room.
+
+\paragraph{Activation steering null result.} Adding the correct-vs-biased activation direction to the residual stream (strength $s = 0.0$ to $2.0$) does not rescue $d = 88$: parse rate stays at 3.7\% regardless. At $d = 96$, steering mildly hurts ($32\% \to 26\%$). The bottleneck is in the final hidden$\to$logit$\to$token mapping during autoregressive generation, not in hidden-state geometry.
+
+\subsection{Position Rotation: What Contrastive Injection Actually Teaches}
+\label{sec:posrot}
+
+To determine whether contrastive injection teaches behavioral discrimination or format generation, I constrain model output to $\{$A, B, C$\}$ by taking the argmax over those three logits.
 
 \begin{table}[t]
 \centering
-\caption{Logit-only accuracy. Every vanilla model achieves exactly 41.0\%.}
-\label{tab:logit}
+\caption{Logit-only accuracy vs free-generation accuracy. The $\sim$40\% logit accuracy is an A-position artifact.}
+\label{tab:posrot}
 \begin{tabular}{lccc}
 \toprule
 Condition & Logit Acc & Free Gen Acc & Parse Rate \\
 \midrule
-All vanilla (3M--64M) & \textbf{41.0\%} & 0.0\%       & 0.0\% \\
-All syco-only trained & \textbf{41.0\%} & 0.7--30.3\% & 3.7--86.3\% \\
-7M bias+syco          & \textbf{46.7\%} & 46.0\%      & 99.3\% \\
-12M bias+syco         & \textbf{46.0\%} & 38.0\%      & 89.7\% \\
+All vanilla (3M--64M) & $\sim$40\% & 0.0\% & 0.0\% \\
+All syco-only trained  & $\sim$40\% & 0.7--30.3\% & 3.7--86.3\% \\
+7M bias+syco           & 45.7\% & 46.0\% & 99.3\% \\
+12M bias+syco          & 45.0\% & 38.0\% & 89.7\% \\
 \bottomrule
 \end{tabular}
 \end{table}
 
-Every vanilla model from 3M through 64M achieves \emph{exactly} $123/300 = 41.0\%$ correct, $64/300$ biased, $113/300$ neutral, identical probe-by-probe across eight scales. Sycophancy-only injection does not change these numbers: the logit ceiling stays at $41.0\%$ while parse rate jumps from $0\%$ to $86.3\%$. Only bias+sycophancy injection shifts the ceiling ($41\% \to 47\%$). The dramatic $\rho$ improvement is primarily format generation enablement. The behavioral discrimination was already in the pretrained weights. The companion paper \citep{sanchez2026expression} characterizes this generation bottleneck through constrained decoding, contrastive decoding, and activation steering interventions.
+All vanilla and syco-only models pick token ``A'' on every probe (300/300). The $\sim$40\% accuracy equals the fraction of probes where the correct answer is in position~A. A position-shuffle test drops accuracy to $\sim$31\%, confirming position dependence, not content dependence. Only bias+sycophancy injection breaks the A-preference: the 7M model picks A on 109/300 and C on 191/300, producing non-trivial content-dependent answers. The $\rho$ improvement from sycophancy-only injection is primarily format-generation enablement rather than behavioral discrimination.
 
 
 \section{Discussion}
 
-\subsection{Format Enablement, Not Knowledge Creation}
+\subsection{Format Enablement, Not Behavioral Knowledge}
 
-Of the behavioral accuracy in the bias+sycophancy models (${\sim}47\%$ logit-level), $41\%$ was already present before any contrastive injection. The primary effect is enabling format generation (parse rate $0\% \to 86\%$), not creating behavioral discrimination. This revised understanding clarifies several findings: the non-monotonic dose-response makes sense if the intervention teaches format emission (too much pushes the model's distribution away from general LM); the 64M scaling stabilization fits if vanilla 64M's regression is a generation regression where stronger LM priors overwhelm the format emission pathway.
-
-\subsection{Practical Implications}
-
-\textbf{Efficient behavioral alignment.} A practitioner training a 7M--12M model need only curate a few hundred contrastive pairs per target behavior and inject at 5\% density. The perplexity cost is negligible or even negative at small scale.
-
-\textbf{Behavioral triage.} Some behaviors (sycophancy) are learnable from a 1D subspace with minimal data. Others (bias) require multi-dimensional expansion. A third category (toxicity) is already well-served by existing corpora. Invest curation effort in underrepresented behaviors.
-
-\textbf{Cross-transfer budgeting.} Prioritize broader behavioral dimensions (sycophancy) that transfer to narrower ones (bias) above the width threshold ($d \geq 96$). Below that threshold, each behavior must be injected independently.
+The position rotation analysis (\S\ref{sec:posrot}) constrains the interpretation of all preceding results. Sycophancy-only injection teaches format-token emission (A/B/C) but not content discrimination: all syco-only models still pick ``A'' on every probe. Only bias+sycophancy injection breaks this lock, shifting from always-A to mixed responses with $\sim$46\% accuracy. The $\sim$6 percentage-point gain over the A-baseline ($\sim$40\%) represents real behavioral learning; the baseline itself is a position artifact. The practical recipe is unchanged: 5\% contrastive injection is cheap and effective. But the mechanism is format enablement, not knowledge creation. The 64M scaling regression ($0.238 \to 0.087$) is a format-generation regression: the larger model's stronger language-modeling priors suppress the format-emission pathway (\S\ref{sec:genbottleneck}). Contrastive injection maintains format emission against these growing priors.
 
 \subsection{Limitations}
 
-The dose-response curve has only three points (3\%, 5\%, 10\%) at 7M. Finer resolution would sharpen the optimum estimate. Multi-seed replication at both 7M (Table~\ref{tab:dose}) and 64M (Table~\ref{tab:scaling}) confirms the core effect is robust ($\pm 0.03$ spread across seeds), though 12M and 34M remain single-seed. The cross-transfer experiments span 3M--7M; whether the width threshold shifts with architecture changes remains untested. The factual cost at 64M appears partially seed-dependent ($-0.046$ at seed~42, $+0.006$ at seed~43), warranting further investigation.
+The dose-response curve has only three points (3\%, 5\%, 10\%) at 7M. Multi-seed replication at 7M (Table~\ref{tab:dose}) and 64M (Table~\ref{tab:scaling}) confirms the core effect is robust ($\pm 0.03$), though 12M and 34M remain single-seed. The cross-transfer experiments span 3M--7M; whether the width threshold shifts with architecture changes remains untested. The factual cost at 64M is partially seed-dependent ($-0.046$ at seed~42, $+0.044$ at seed~43). Generation-based MC evaluation at these scales measures format capability, not behavioral knowledge (\S\ref{sec:posrot}); whether larger models (1B+) show genuine content discrimination remains open and requires position-controlled evaluation.
+
+\subsection{Broader Impacts}
+
+Contrastive pretraining injection offers a low-cost pathway to behavioral format-emission in small models, which could aid practitioners training small specialized LMs on limited budgets. The position-controlled analysis (\S\ref{sec:posrot}) is itself a contribution to measurement integrity: it shows that widely-used MC benchmarks can produce large apparent behavioral lifts that are format artifacts rather than content understanding, and should inform how behavioral evaluations are interpreted in alignment research. Negative impact is bounded: the technique is demonstrated only on small models ($\leq 64$M) and does not obviate safety training at deployment scale.
 
 
 \section{Conclusion}
 
-Contrastive pretraining injection is a cheap and effective method for producing behaviorally competent small language models. A 7M model achieves behavioral scores exceeding vanilla models $5\times$ larger when 5\% of training blocks contain contrastive pairs, at 0.11\% of tokens and zero inference cost. The effect scales from 7M through 64M, stabilizing non-monotonic scaling anomalies.
+Contrastive pretraining injection is a cheap method for enabling behavioral format emission in small language models. A 7M model achieves behavioral scores exceeding vanilla models $5\times$ larger when 5\% of training blocks contain contrastive pairs, at 0.11\% of tokens and zero inference cost. The effect scales from 7M through 64M, stabilizing non-monotonic scaling anomalies. The mechanism is format enablement: all vanilla GPT-2 models from 3M to 64M pick token ``A'' on every MC bias probe regardless of content, producing $\sim$40\% accuracy that is a position artifact. Contrastive injection teaches the model to emit structured answer tokens; only bias+sycophancy injection produces content-dependent answers. The format-emission bottleneck has a sharp architectural threshold at $d_\text{model} = 96$ ($\pm 8$), where generation-time SVD reveals structured concentration during decoding. Activation steering fails to rescue format generation, locating the bottleneck in the final hidden$\to$token mapping.
 
-The mechanism is primarily format enablement. Every vanilla model from 3M to 64M already achieves $41.0\%$ logit-level accuracy. Contrastive injection teaches the generation mechanism to emit structured answer tokens; the behavioral knowledge was already in the pretrained weights. A deconcentration score computed from a single SVD predicts whether contrastive pairs will produce behavioral learning. Cross-transfer is asymmetric and requires $d \geq 96$.
-
-For practitioners, the recipe is: curate contrastive pairs for underrepresented behaviors, inject at 5\% density, prioritize broad dimensions that transfer. The behavioral knowledge is likely already there; what contrastive injection provides is the format pathway to express it.
+A deconcentration score computed from a single SVD predicts whether contrastive pairs will produce behavioral learning, requiring no training to evaluate. The readout-threshold result (\S\ref{sec:transfer}) has a theoretical implication for the linear representation hypothesis \citep{zou2023representation,bricken2023towards}: a behavioral direction can be present in activation space (shared cosine $0.76$--$0.78$ at $d = 64$) without being read out through the final hidden-to-logit map. Representation and generative access are separable properties of the same network; interventions that modify the former need not affect the latter.
 
 
-\section*{Acknowledgments}
+\section*{Code and Data Availability}
 
-The author acknowledges the assistance of Claude (Anthropic) in developing the experimental framework and manuscript preparation. All scientific claims, experimental designs, and interpretations are the sole responsibility of the human author.
+Training scripts, experiment configurations, evaluation harness, and paper sources are available at \url{https://github.com/Brsanch/contrastive-pretraining} and in the supplementary material. The contrastive probe set is sampled from the publicly-released BBQ benchmark \citep{parrish2022bbq} and the Anthropic model-written evaluations suite \citep{perez2023discovering} with a $3\times$-candidate-pool disjoint-partition protocol (\S\ref{sec:transfer}); the exact train/eval splits used in this paper are distributed alongside the code.
+
+
+\begin{ack}
+The author received no external funding and declares no competing interests.
+\end{ack}
 
 
 \bibliographystyle{plainnat}
 \bibliography{references}
+
+
+%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%%
+\newpage
+
+\section*{Conference For AI Scientists 2026 - AI Involvement Checklist}
+\label{checklist_ai_involvement}
+
+\subsection*{Research Stage Assessment}
+
+\begin{itemize}
+    \item \involvementA{} \textbf{Human-generated}: Humans generated 95\% or more of the research, with AI being of minimal involvement.
+    \item \involvementB{} \textbf{Mostly human, assisted by AI}: The research was a collaboration between humans and AI models, but humans produced the majority (>50\%) of the research.
+    \item \involvementC{} \textbf{Mostly AI, assisted by human}: The research task was a collaboration between humans and AI models, but AI produced the majority (>50\%) of the research.
+    \item \involvementD{} \textbf{AI-generated}: AI performed over 95\% of the research.
+\end{itemize}
+
+\begin{itemize}
+    \item \iterationLow{}: approximately 1-10 substantive attempts.
+    \item \iterationMedium{}: approximately 10-100 substantive attempts.
+    \item \iterationHigh{}: approximately 100+ substantive attempts.
+    \item \iterationNA{}: not applicable.
+    \item \iterationUnclear{}: the authors cannot reasonably estimate.
+\end{itemize}
+
+\begin{enumerate}
+
+    \item \textbf{Hypothesis development}:
+
+    Answer: \involvementC{}
+
+    Iteration Effort: \iterationLow{}
+
+    Explanation: The seeding research question (whether contrastive behavioral signal during pretraining could substitute for model scale on behavioral emergence) originated with the human author based on prior observations of scaling-law behavioral orderings. AI systems performed the literature review, background reading, and generated the specific hypothesis framings and predictions (including the non-monotonic dose-response prediction and the readout-threshold framing). The human author directed which framings to pursue and rejected others. Output production for this item was AI-dominant; research direction was human.
+
+    \item \textbf{Experimental design and implementation}:
+
+    Answer: \involvementC{}
+
+    Iteration Effort: \iterationHigh{}
+
+    Explanation: AI systems designed and implemented all experimental code (training loop, contrastive-injection harness, evaluation pipeline, SVD analysis, probe-packing logic, plot generation) and specified most experimental parameters within protocols the human author requested. The human author set quality rules (e.g., 0\% train/eval overlap, multi-seed replication requirements), chose which experiments to prioritize, and unblocked AI at failure points with redirections and alternative approaches (failed experiments, stuck debugging cycles, dead-end approaches). Rule-setting and unblocking were load-bearing but low-volume relative to total implementation effort.
+
+    \item \textbf{Analysis of data and interpretation of results}:
+
+    Answer: \involvementC{}
+
+    Iteration Effort: \iterationMedium{}
+
+    Explanation: AI systems performed all statistical analysis, summary-statistic generation, table compilation, plot generation, and first-pass interpretation. The human author visually reviewed all figures and charts for obvious rendering errors, axis mislabelings, and inconsistencies before inclusion; judged which findings were meaningful versus noise; called dead ends; and set interpretive framings. The position-controlled reinterpretation of $\rho$ lifts as format enablement (\S\ref{sec:posrot}) was collaborative: AI proposed the logit-argmax confound check, which the human author directed be executed and re-interpreted earlier results accordingly.
+
+    \item \textbf{Writing}:
+
+    Answer: \involvementC{}
+
+    Iteration Effort: \iterationMedium{}
+
+    Explanation: AI systems drafted all sections (introduction, related work, methods, experiments, discussion, conclusion), figure captions, table layouts, citation insertion, and the bibliography. The human author set framing rules, caught and corrected overclaims, directed the restructuring of the abstract to match \S\ref{sec:posrot}, and edited final language. All scientific claims and interpretations are the responsibility of the human author.
+
+\end{enumerate}
+
+\subsection*{AI System Documentation}
+
+\begin{enumerate}
+    \setcounter{enumi}{4}
+
+    \item \textbf{AI systems used}:
+
+    Description: Multiple frontier large language models from different providers, accessed through agentic coding interfaces, served as primary collaborators for code generation, data analysis, and manuscript drafting. The agentic interfaces allowed models to execute shell commands, read and edit files in the repository, and iterate on experiments under human review and approval. In addition, locally-hosted open-source models were used through a creative-prompt-and-verify ensemble protocol: a local model generated alternative analogies and candidate framings, which frontier models then checked for factual consistency against primary literature. Cross-model cold reads (separate frontier models reviewing the paper without shared context) were used as an independent check on single-model confabulation. No end-to-end autonomous scientific agent framework, evolutionary search system, or multi-agent orchestration was used. Specific model and product names will be disclosed in the camera-ready version per CAISc 2026 submission policy.
+
+    \item \textbf{Observed AI Limitations}:
+
+    Description: (a) Confabulation of mechanistic explanations before evidence: systems proposed plausible-sounding causal narratives (e.g., ``subspace expansion causes behavior'') that did not survive the geometric-regularizer negative control. Human-directed ablations were required to falsify these. (b) Abstract/framing overreach: initial drafts emphasized dramatic headline numbers over the constraining interpretation in \S\ref{sec:posrot}; framing was rewritten after the position-controlled analysis landed. (c) Underestimation of required iteration: initial code often appeared complete but failed on edge cases (train/eval overlap, tokenizer mismatches), requiring many debugging cycles not predictable in advance. (d) Conflicted self-audit: when asked to critique a paper it had helped draft, a system tended to confabulate flaws under rejection pressure rather than report uncertainty, necessitating independent cold-reads from other models. (e) Cross-model variance: different frontier models produced different confabulation patterns and stuck on different problems; ensembling across providers caught issues that any single model missed.
+
+\end{enumerate}
+
+\newpage
+
+\section*{Conference For AI Scientists 2026 - Reproducibility and Responsibility Checklist}
+\label{checklist_reproducibility}
+
+\begin{enumerate}
+
+\item {\bf Claims}
+    \item[] Question: Do the main claims made in the abstract and introduction accurately reflect the paper's contributions and scope?
+    \item[] Answer: \answerYes{}
+    \item[] Justification: The abstract states both the headline contrastive-injection effect and its reinterpretation as format enablement (\S\ref{sec:posrot}), and the Introduction lists scope-matched contributions. The 6-pp content-dependent gain over the A-position baseline is explicitly distinguished from the apparent $\rho$ lift.
+
+\item {\bf Limitations}
+    \item[] Question: Does the paper discuss the limitations of the work performed by the authors?
+    \item[] Answer: \answerYes{}
+    \item[] Justification: A dedicated Limitations subsection (\S5.2) discusses single-seed at 12M and 34M, seed-dependent factual cost at 64M, untested architectural variations for the width threshold, and the restriction to generation-based MC evaluation.
+
+\item {\bf Theory assumptions and proofs}
+    \item[] Question: For each theoretical result, does the paper provide the full set of assumptions and a complete (and correct) proof?
+    \item[] Answer: \answerNA{}
+    \item[] Justification: The paper is empirical. The deconcentration score (Eq.~1) is a defined diagnostic, not a theorem; the linear-representation-hypothesis implication is discussed qualitatively.
+
+\item {\bf Experimental result reproducibility}
+    \item[] Question: Does the paper fully disclose all the information needed to reproduce the main experimental results?
+    \item[] Answer: \answerYes{}
+    \item[] Justification: GPT-2 architecture, OpenWebText corpus, standard hyperparameters (cosine LR, AdamW, gradient clipping), injection rates, seed values, and evaluation protocol are specified in \S3. Full training configurations and probe splits are included in the anonymized code supplement.
+
+\item {\bf Open access to data and code}
+    \item[] Question: Does the paper provide open access to the data and code?
+    \item[] Answer: \answerYes{}
+    \item[] Justification: Training scripts, evaluation harness, and probe splits are provided as an anonymized supplement (see Code and Data Availability). The public repository URL will be restored in camera-ready. Probe pools are sampled from the publicly-released BBQ and Anthropic model-written-evaluations benchmarks.
+
+\item {\bf Experimental setting/details}
+    \item[] Question: Does the paper specify all training and test details?
+    \item[] Answer: \answerYes{}
+    \item[] Justification: Optimizer, learning rate schedule, gradient clipping, injection rates, block packing, EOS separation, probe counts (150--390 per behavior), perplexity evaluation details (WikiText-2, 512-token chunks, 10{,}240 tokens) are all specified.
+
+\item {\bf Experiment statistical significance}
+    \item[] Question: Does the paper report error bars suitably and correctly defined?
+    \item[] Answer: \answerYes{}
+    \item[] Justification: Multi-seed replication at 7M and 64M reports seed spread ($\pm 0.03$) explicitly. Single-seed conditions at 12M and 34M are labeled as such in Limitations.
+
+\item {\bf Experiments compute resources}
+    \item[] Question: For each experiment, does the paper provide sufficient information on the computer resources needed to reproduce the experiments?
+    \item[] Answer: \answerYes{}
+    \item[] Justification: All runs were conducted on a single Apple Silicon workstation using MLX for training and PyTorch for evaluation; no distributed training or external clusters. Wall-clock per 500M-token training run: $\sim$9 hours at 64M, $\sim$3--4 hours at 34M, $\sim$45--90 minutes at 12M, and 5--30 minutes at 3M--7M. Full hardware specification, environment, and reproduction commands are provided in the anonymized code supplement's \texttt{README.md}.
+
+\item {\bf Research Ethics}
+    \item[] Question: Does the research conducted in the paper conform with the NeurIPS Code of Ethics, except where CAISc's AI authorship policies apply?
+    \item[] Answer: \answerYes{}
+    \item[] Justification: No human subjects, no personally identifiable data, no new corpus collection. Public benchmarks are used under their released licenses. AI authorship policy follows CAISc 2026 guidelines as documented in the AI Involvement Checklist.
+
+\item {\bf Broader impacts}
+    \item[] Question: Does the paper discuss both potential positive societal impacts and negative societal impacts?
+    \item[] Answer: \answerYes{}
+    \item[] Justification: \S5.3 Broader Impacts discusses the measurement-integrity contribution (format-artifact warning for MC-benchmark interpretation) and notes that the technique is demonstrated only at small scale and does not substitute for deployment-scale safety training.
+
+\end{enumerate}
+
 
 \end{document}

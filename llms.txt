@@ -1,0 +1,17 @@
+# contrastive-pretraining
+
+> Companion code, probe data and camera-ready paper for "Contrastive Pretraining Teaches Format Generation, Not New Behavioral Knowledge" (Bryan Sanchez, Independent Researcher). Status: Published at CAISc 2026 (archival), 1st Conference For AI Scientists, Open-Ended Problems track.
+
+## Paper
+- [Camera-ready PDF](paper/main.pdf)
+- [LaTeX source](paper/main.tex)
+- [OpenReview forum](https://openreview.net/forum?id=UmEr7Yr9mt)
+
+## Code and data
+- [README](README.md): layout, install, reproduction commands
+- [src/](src/): training and audit code (PyTorch, CPU/CUDA)
+- [scripts/](scripts/): deconcentration score, format-forced decoding, d=96 bottleneck check, activation steering
+- [data/](data/): bias and sycophancy probe samples (CC BY 4.0 upstream; see DATA_LICENSE.md)
+
+## Citation
+- [CITATION.cff](CITATION.cff)

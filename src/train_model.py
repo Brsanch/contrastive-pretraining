@@ -5,8 +5,8 @@ Phase 1 of "Designed Geometry": builds the scale ladder by training
 GPT-2 style models from 7M to 210M parameters on FineWeb-Edu.
 
 Usage:
-    python experiments/scale_ladder/train_model.py --size 7M --seed 42 --device cpu
-    python experiments/scale_ladder/train_model.py --size 64M --seed 42 --device mps
+    python src/train_model.py --size 7M --seed 42 --device cpu
+    python src/train_model.py --size 64M --seed 42 --device cuda
 """
 
 import argparse

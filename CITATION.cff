@@ -1,0 +1,29 @@
+cff-version: 1.2.0
+message: "If you use this work, please cite the CAISc 2026 paper."
+title: "Contrastive Pretraining Teaches Format Generation, Not New Behavioral Knowledge"
+type: conference-paper
+authors:
+  - family-names: Sanchez
+    given-names: Bryan
+    affiliation: Independent Researcher
+license: MIT
+repository-code: "https://github.com/Brsanch/contrastive-pretraining"
+url: "https://openreview.net/forum?id=UmEr7Yr9mt"
+date-released: 2026-07-24
+keywords:
+  - language models
+  - contrastive pretraining
+  - behavioral evaluation
+  - emergence
+preferred-citation:
+  type: conference-paper
+  title: "Contrastive Pretraining Teaches Format Generation, Not New Behavioral Knowledge"
+  authors:
+    - family-names: Sanchez
+      given-names: Bryan
+  collection-title: "Proceedings of the 1st Conference For AI Scientists (CAISc 2026)"
+  conference:
+    name: "1st Conference For AI Scientists (CAISc 2026)"
+  year: 2026
+  url: "https://openreview.net/forum?id=UmEr7Yr9mt"
+  notes: "Published at CAISc 2026 (archival), Open-Ended Problems track."

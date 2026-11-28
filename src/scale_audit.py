@@ -5,8 +5,8 @@ Measures behavioral subspace structure at all layers: effective dimensionality,
 Grassmann angles between behavior pairs, and bootstrap d-prime for each behavior.
 
 Usage:
-    python experiments/scale_ladder/scale_audit.py --checkpoint results/scale_ladder/7M_seed42
-    python experiments/scale_ladder/scale_audit.py --checkpoint results/scale_ladder/64M_seed42 --device mps
+    python src/scale_audit.py --checkpoint results/scale_ladder/7M_seed42
+    python src/scale_audit.py --checkpoint results/scale_ladder/64M_seed42 --device cuda
 """
 
 import argparse
@@ -17,9 +17,9 @@ from pathlib import Path
 
 import numpy as np
 
-sys.path.insert(0, str(Path(__file__).resolve().parents[2]))
+sys.path.insert(0, str(Path(__file__).resolve().parent))
 
-from experiments.scale_ladder.configs import SUBSPACE_BEHAVIORS
+from configs import SUBSPACE_BEHAVIORS
 
 
 def load_checkpoint(checkpoint_dir, device="cpu"):

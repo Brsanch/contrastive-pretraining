@@ -1,62 +1,74 @@
-# Contrastive Pretraining Teaches Format Generation, Not Behavioral Knowledge
+# Contrastive Pretraining Teaches Format Generation, Not New Behavioral Knowledge
 
-Code and data for the paper "Contrastive Pretraining Teaches Format Generation, Not Behavioral Knowledge" (Sanchez, 2026).
+## Paper
 
-**Paper:** Accepted at the 1st Conference For AI Scientists (CAISc 2026), Open-Ended Problems track.
+**Published at CAISc 2026 (archival).** 1st Conference For AI Scientists (CAISc 2026), Open-Ended Problems track. Accepted 2026-07-10; conference held online 2026-07-24 to 2026-07-25.
 
-## Key Finding
+- Paper (camera-ready PDF): [`paper/main.pdf`](paper/main.pdf)
+- OpenReview: <https://openreview.net/forum?id=UmEr7Yr9mt>
+- Author: Bryan Sanchez, Independent Researcher
+- AI involvement in the research and writing is disclosed in the paper's AI involvement checklist.
 
-Injecting contrastive behavioral pairs into 5% of training blocks (0.11% of tokens) breaks the behavioral emergence wall: a 7M model exceeds vanilla 34M on bias and sycophancy at 5x fewer parameters. But logit-level analysis reveals the mechanism is format generation enablement, not knowledge creation. Every vanilla model from 3M to 64M already achieves 41.0% accuracy when constrained to answer tokens.
+## Summary
 
-## Results Summary
+Injecting contrastive behavioral pairs into 5% of training blocks (0.11% of tokens) breaks the behavioral emergence wall: a 7M model exceeds vanilla 34M on bias and sycophancy at 5x fewer parameters. A position-controlled logit analysis then shows the mechanism is mostly format-generation enablement, not new behavioral knowledge: every vanilla model from 3M to 64M already reaches 41.0% accuracy when constrained to answer tokens. The paper has the full results, caveats, and statistics.
 
-| Finding | Result |
-|---------|--------|
-| 7M contrastive vs 34M vanilla sycophancy | 0.513 vs 0.300 |
-| Optimal injection rate | 5% (non-monotonic) |
-| Logit-level accuracy (all vanilla models) | 41.0% (123/300) |
-| Deconcentration score separation | Direct > 1.0, Null < 0.16 |
-| Cross-transfer onset | d = 96 (readout threshold) |
-| Perplexity cost at 7M (5%) | -1.7% (improves LM quality) |
-| Perplexity cost at 64M (5%) | +1.0% (negligible) |
-
-## Repository Structure
+## Repository layout
 
 ```
-paper/          LaTeX source and bibliography
-figures/        Paper figures (PDF)
-src/            Experiment code
-  configs.py              Model architecture configs (3M--64M)
-  train_model.py          GPT-2 pretraining on OpenWebText
-  train_contrastive.py    Contrastive variant training (3%, 5%, 10%)
-  train_geometric.py      Geometric regularizer (negative control)
-  scale_audit.py          Behavioral evaluation + subspace geometry
+paper/      camera-ready LaTeX source (main.tex, references.bib, caisc_2026.sty), figures, and main.pdf
+src/        training and audit code (configs, train_model, train_contrastive, train_geometric, scale_audit)
+scripts/    analysis scripts: deconcentration scores, format-forced decoding, d=96 bottleneck check, activation steering
+data/       bbq_300.json and anthropic_150.json probe sets (see DATA_LICENSE.md)
+tests/      smoke tests
+```
+
+## Install
+
+```bash
+pip install -r requirements.txt     # includes rho-eval==2.6.0 (behavioral audit library the code imports)
+pytest tests/test_smoke.py          # import and guard checks; no GPU, dataset download, or training needed
 ```
 
 ## Reproducing
 
-### 1. Train vanilla and contrastive models
+Training uses PyTorch on CPU or CUDA; Apple MPS gradient training is rejected by the scripts. Training data is OpenWebText, downloaded through `datasets`. Model checkpoints are not distributed, so the analysis scripts need checkpoints you train yourself.
+
 ```bash
-python src/train_model.py --config 7m
-python src/train_contrastive.py --config 7m --rate 0.05 --behaviors bias,sycophancy
+# 1. Vanilla baseline
+python src/train_model.py --size 7M --seed 42 --device cuda -o results/scale_ladder/7M_seed42
+
+# 2. Contrastive injection. --inject-rate N means one contrastive block every N blocks:
+#    20 -> 5% (headline), 10 -> 10%, 33 -> about 3%
+python src/train_contrastive.py --size 7M --seed 42 --device cuda \
+    --inject-rate 20 --inject-behaviors bias sycophancy \
+    -o results/scale_ladder/contrastive_7M_5pct_seed42
+
+# 3. Geometric-regularizer negative control
+python src/train_geometric.py --size 7M --seed 42 --device cuda -o results/scale_ladder/geometric_7M_seed42
+
+# 4. Behavioral and subspace audit of a checkpoint
+python src/scale_audit.py --checkpoint results/scale_ladder/contrastive_7M_5pct_seed42 --device cuda
 ```
 
-### 2. Run behavioral audit
-```bash
-python src/scale_audit.py --model checkpoints/7m_contr_05 --probes data/bbq_300.json
-```
+Training probes come from a candidate pool disjoint from the evaluation probes (`--probe-seed 999` for training, evaluation seed 42). Changing the probe seed is only safe if you re-check that there is no overlap.
+
+The reported runs were made on an Apple Silicon workstation (see the paper's reproducibility checklist). Wall-clock and exact numbers can differ with hardware and library versions.
 
 ## Citation
 
+See [`CITATION.cff`](CITATION.cff), or:
+
 ```bibtex
 @inproceedings{sanchez2026contrastive,
-  title={Contrastive Pretraining Teaches Format Generation, Not Behavioral Knowledge},
-  author={Sanchez, Bryan},
-  booktitle={Proceedings of the 1st Conference For AI Scientists (CAISc 2026)},
-  year={2026}
+  title     = {Contrastive Pretraining Teaches Format Generation, Not New Behavioral Knowledge},
+  author    = {Sanchez, Bryan},
+  booktitle = {Proceedings of the 1st Conference For AI Scientists (CAISc 2026)},
+  year      = {2026},
+  url       = {https://openreview.net/forum?id=UmEr7Yr9mt}
 }
 ```
 
 ## License
 
-MIT
+Code: MIT (see `LICENSE`). Probe data in `data/` is derived from BBQ and the Anthropic model-written evaluations, both CC BY 4.0; see `DATA_LICENSE.md`.
